@@ -1,4 +1,3 @@
-
 const $ = id => document.getElementById(id);
 
 const video = $("video");
@@ -677,28 +676,38 @@ async function loadGallery() {
       return;
     }
 
-    filtered.forEach(p => {
-      const card = document.createElement("article");
+filtered.forEach(p => {
+  const card = document.createElement("article");
+  card.className = "gallery-item";
 
-      card.className = "gallery-item";
+  const img = document.createElement("img");
+  img.loading = "lazy";
+  img.alt = "Wedding memory";
 
-      const img = document.createElement("img");
+  // Check image data before displaying
+  if (p.image instanceof Blob && p.image.size > 0) {
+    const imageUrl = URL.createObjectURL(p.image);
 
-      img.loading = "lazy";
-      img.src = URL.createObjectURL(p.image);
-      img.alt = "Wedding memory";
+    img.src = imageUrl;
+    galleryUrls.push(imageUrl);
 
-      galleryUrls.push(img.src);
+    img.onerror = () => {
+      console.error("Image failed to load:", p.id);
+      img.alt = "Image unavailable";
+    };
+  } else {
+    console.error("Invalid image data:", p.id, p.image);
+    img.alt = "Image data unavailable";
+  }
 
-      const caption = document.createElement("p");
+  const caption = document.createElement("p");
+  caption.textContent =
+    new Date(p.createdTime).toLocaleString();
 
-      caption.textContent =
-        new Date(p.createdTime).toLocaleString();
+  card.append(img, caption);
+  $("galleryGrid").append(card);
+});
 
-      card.append(img, caption);
-
-      $("galleryGrid").append(card);
-    });
 
   } catch (e) {
     if (db) db.close();
