@@ -1,7 +1,6 @@
 const $ = id => document.getElementById(id);
 
 const video = $("video");
-const canvas = $("captureCanvas");
 
 let stream = null;
 let layout = "single";
@@ -9,9 +8,9 @@ let filter = "natural";
 let shots = [];
 let finalBlob = null;
 let finalUrl = null;
-let isUploading = false;
-let galleryUrls = [];
+let isSaving = false;
 let isCapturing = false;
+let galleryLoadId = 0;
 
 const DB_NAME = "PhotoboothLocal";
 const STORE_NAME = "photos";
@@ -37,14 +36,11 @@ function showMessage(text, error = false) {
 // =====================================
 
 function openPhotoDB() {
-  function blobToDataURL(blob) {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
-}
+    if (!window.indexedDB) {
+      reject(new Error("Browser tidak menyokong simpanan gambar."));
+      return;
+    }
 
     const request = indexedDB.open(DB_NAME, 1);
 
@@ -52,14 +48,24 @@ function openPhotoDB() {
       const db = request.result;
 
       if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, {
-          keyPath: "id"
-        });
+        db.createObjectStore(STORE_NAME, { keyPath: "id" });
       }
     };
 
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
+  });
+}
+
+// Tukar Blob kepada data URL (base64)
+function blobToDataURL(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+
+    reader.readAsDataURL(blob);
   });
 }
 
@@ -85,7 +91,24 @@ function updatePreview(blob) {
   $("previewEmpty").hidden = true;
 
   $("download").disabled = false;
-  $("saveDrive").disabled = false;
+  $("saveDrive").disabled = isSaving;
+}
+
+function clearPhotos() {
+  shots = [];
+  finalBlob = null;
+
+  if (finalUrl) {
+    URL.revokeObjectURL(finalUrl);
+  }
+
+  finalUrl = null;
+
+  $("previewImage").removeAttribute("src");
+  $("previewImage").hidden = true;
+  $("previewEmpty").hidden = false;
+  $("download").disabled = true;
+  $("saveDrive").disabled = true;
 }
 
 function applyVideoFilter() {
@@ -103,15 +126,14 @@ document.querySelectorAll(".filter").forEach(btn => {
     );
 
     btn.classList.add("active");
-
     filter = btn.dataset.filter;
-
     applyVideoFilter();
 
-    if (shots.length) {
-      renderOutput().catch(e => {
-        showMessage(e.message, true);
-      });
+    // Render semula hanya jika gambar sudah cukup
+    const needed = layout === "strip" ? 3 : 1;
+
+    if (shots.length >= needed) {
+      renderOutput().catch(e => showMessage(e.message, true));
     }
   });
 });
@@ -122,27 +144,15 @@ document.querySelectorAll(".filter").forEach(btn => {
 
 document.querySelectorAll(".choice").forEach(btn => {
   btn.addEventListener("click", () => {
+    if (isCapturing) return;
+
     document.querySelectorAll(".choice").forEach(x =>
       x.classList.remove("active")
     );
 
     btn.classList.add("active");
-
     layout = btn.dataset.layout;
-
-    shots = [];
-    finalBlob = null;
-
-    if (finalUrl) {
-      URL.revokeObjectURL(finalUrl);
-    }
-
-    finalUrl = null;
-
-    $("previewImage").hidden = true;
-    $("previewEmpty").hidden = false;
-    $("download").disabled = true;
-    $("saveDrive").disabled = true;
+    clearPhotos();
 
     showMessage(
       layout === "strip"
@@ -159,9 +169,7 @@ document.querySelectorAll(".choice").forEach(btn => {
 $("startCamera").addEventListener("click", async () => {
   try {
     if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error(
-        "Kamera memerlukan laman HTTPS atau localhost."
-      );
+      throw new Error("Kamera memerlukan laman HTTPS atau localhost.");
     }
 
     if (stream) {
@@ -178,7 +186,6 @@ $("startCamera").addEventListener("click", async () => {
     });
 
     video.srcObject = stream;
-
     await video.play();
 
     await new Promise((resolve, reject) => {
@@ -187,42 +194,32 @@ $("startCamera").addEventListener("click", async () => {
         return;
       }
 
-      video.addEventListener("loadedmetadata", resolve, {
-        once: true
-      });
-
-      video.addEventListener("error", reject, {
-        once: true
-      });
+      video.addEventListener("loadedmetadata", resolve, { once: true });
+      video.addEventListener("error", reject, { once: true });
     });
 
     video.classList.add("active");
 
     $("cameraPlaceholder").hidden = true;
     $("cameraStatus").textContent = "CAMERA READY";
-
     $("takePhoto").disabled = false;
     $("retake").disabled = false;
-
     $("startCamera").textContent = "Camera ready";
 
     applyVideoFilter();
-
     showMessage("Camera ready. Smile!");
 
   } catch (e) {
     console.error("Camera error:", e);
-
-    showMessage(
-      e.message || "Tidak dapat mengakses kamera.",
-      true
-    );
+    showMessage(e.message || "Tidak dapat mengakses kamera.", true);
   }
 });
 
 // =====================================
 // COUNTDOWN
 // =====================================
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function countdown() {
   const el = $("countdown");
@@ -231,17 +228,11 @@ async function countdown() {
 
   for (let n = 3; n > 0; n--) {
     el.textContent = n;
-
-    await new Promise(resolve =>
-      setTimeout(resolve, 700)
-    );
+    await wait(700);
   }
 
   el.textContent = "✳";
-
-  await new Promise(resolve =>
-    setTimeout(resolve, 250)
-  );
+  await wait(250);
 
   el.style.display = "none";
 }
@@ -255,13 +246,12 @@ $("takePhoto").addEventListener("click", async () => {
 
   isCapturing = true;
   $("takePhoto").disabled = true;
+  $("retake").disabled = true;
 
   try {
     await countdown();
 
-    if (
-      video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
-    ) {
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
       throw new Error("Kamera belum bersedia. Cuba lagi.");
     }
 
@@ -283,31 +273,24 @@ $("takePhoto").addEventListener("click", async () => {
       throw new Error("Tidak dapat membuka canvas kamera.");
     }
 
-    c.save();
-
+    // Cerminkan gambar. Filter dikenakan dalam renderOutput() sahaja.
     c.translate(w, 0);
     c.scale(-1, 1);
-
-    c.filter = filterCss[filter] || "none";
-
     c.drawImage(video, 0, 0, w, h);
 
-    c.restore();
+    // Strip yang sudah lengkap: mula set baharu
+    if (layout === "single" || shots.length >= 3) {
+      clearPhotos();
+    }
 
     shots.push(shot);
 
     if (layout === "single") {
-      shots = shots.slice(-1);
-
       await renderOutput();
-
       showMessage("Photo captured successfully!");
 
-    } else if (shots.length >= 3) {
-      shots = shots.slice(-3);
-
+    } else if (shots.length === 3) {
       await renderOutput();
-
       showMessage("Your 3-photo strip is ready!");
 
     } else {
@@ -318,15 +301,12 @@ $("takePhoto").addEventListener("click", async () => {
 
   } catch (e) {
     console.error("Capture error:", e);
-
-    showMessage(
-      e.message || "Gagal mengambil gambar.",
-      true
-    );
+    showMessage(e.message || "Gagal mengambil gambar.", true);
 
   } finally {
     isCapturing = false;
     $("takePhoto").disabled = false;
+    $("retake").disabled = false;
   }
 });
 
@@ -335,21 +315,7 @@ $("takePhoto").addEventListener("click", async () => {
 // =====================================
 
 $("retake").addEventListener("click", () => {
-  shots = [];
-  finalBlob = null;
-
-  if (finalUrl) {
-    URL.revokeObjectURL(finalUrl);
-  }
-
-  finalUrl = null;
-
-  $("previewImage").hidden = true;
-  $("previewEmpty").hidden = false;
-
-  $("download").disabled = true;
-  $("saveDrive").disabled = true;
-
+  clearPhotos();
   showMessage("Ready for a fresh set of photos.");
 });
 
@@ -360,31 +326,26 @@ $("retake").addEventListener("click", () => {
 function renderOutput() {
   return new Promise((resolve, reject) => {
     try {
-      if (!shots.length) {
-        throw new Error("Tiada gambar untuk diproses.");
-      }
-
-      const name =
-        $("eventName").value.trim() || "Our Wedding";
-
-      const date = $("eventDate").value;
-
       const strip = layout === "strip";
+      const count = strip ? 3 : 1;
 
-      const margin = strip ? 42 : 48;
-      const gap = strip ? 18 : 0;
-
-      const photoW = strip ? 540 : 900;
-      const photoH = strip ? 360 : 1125;
-
-      if (strip && shots.length < 3) {
+      if (shots.length < count) {
         throw new Error(
-          "Sila ambil 3 gambar untuk photo strip."
+          strip
+            ? "Sila ambil 3 gambar untuk photo strip."
+            : "Tiada gambar untuk diproses."
         );
       }
 
-      const width = photoW + margin * 2;
+      const name = $("eventName").value.trim() || "Our Wedding";
+      const date = $("eventDate").value;
 
+      const margin = strip ? 42 : 48;
+      const gap = strip ? 18 : 0;
+      const photoW = strip ? 540 : 900;
+      const photoH = strip ? 360 : 1125;
+
+      const width = photoW + margin * 2;
       const height = strip
         ? margin * 2 + photoH * 3 + gap * 2 + 150
         : photoH + margin * 2 + 125;
@@ -405,42 +366,26 @@ function renderOutput() {
 
       c.strokeStyle = "#c7b18c";
       c.lineWidth = 2;
-
-      c.strokeRect(
-        18, 18, width - 36, height - 36
-      );
+      c.strokeRect(18, 18, width - 36, height - 36);
 
       c.strokeStyle = "#dfd2bd";
       c.lineWidth = 1;
-
-      c.strokeRect(
-        25, 25, width - 50, height - 50
-      );
-
-      const count = strip ? 3 : 1;
+      c.strokeRect(25, 25, width - 50, height - 50);
 
       for (let i = 0; i < count; i++) {
-        const shot = shots[
-          strip ? i : shots.length - 1
-        ];
+        const shot = shots[i];
 
         if (!shot || !shot.width || !shot.height) {
           throw new Error("Gambar tidak sah.");
         }
 
         const y = margin + i * (photoH + gap);
-
-        c.save();
-
-        c.filter = filterCss[filter] || "none";
-
-        const scale = Math.max(
-          photoW / shot.width,
-          photoH / shot.height
-        );
-
+        const scale = Math.max(photoW / shot.width, photoH / shot.height);
         const sw = photoW / scale;
         const sh = photoH / scale;
+
+        c.save();
+        c.filter = filterCss[filter] || "none";
 
         c.drawImage(
           shot,
@@ -461,10 +406,12 @@ function renderOutput() {
       c.fillStyle = "#75654f";
       c.font = "italic 34px Georgia";
 
+      // Hadkan lebar supaya nama panjang tidak terkeluar
       c.fillText(
         name,
         width / 2,
-        height - (strip ? 83 : 76)
+        height - (strip ? 83 : 76),
+        width - 80
       );
 
       c.font = "15px Arial";
@@ -472,13 +419,13 @@ function renderOutput() {
 
       c.fillText(
         date
-          ? new Date(
-              date + "T00:00:00"
-            ).toLocaleDateString("en-GB", {
-              day: "numeric",
-              month: "long",
-              year: "numeric"
-            }).toUpperCase()
+          ? new Date(date + "T00:00:00")
+              .toLocaleDateString("en-GB", {
+                day: "numeric",
+                month: "long",
+                year: "numeric"
+              })
+              .toUpperCase()
           : "WITH LOVE, ALWAYS",
         width / 2,
         height - (strip ? 48 : 42)
@@ -486,19 +433,12 @@ function renderOutput() {
 
       out.toBlob(blob => {
         if (!blob || blob.size === 0) {
-          reject(
-            new Error(
-              "Browser gagal menghasilkan gambar JPEG."
-            )
-          );
-
+          reject(new Error("Browser gagal menghasilkan gambar JPEG."));
           return;
         }
 
         updatePreview(blob);
-
         resolve(blob);
-
       }, "image/jpeg", 0.93);
 
     } catch (e) {
@@ -518,54 +458,53 @@ $("download").addEventListener("click", () => {
 
   a.href = finalUrl;
 
-  const safe = (
-    $("eventName").value || "wedding"
-  ).replace(/[^a-z0-9-_]/gi, "_");
+  const safe = ($("eventName").value.trim() || "wedding")
+    .replace(/[^a-z0-9-_]/gi, "_");
 
   a.download = `${safe}-photobooth.jpg`;
 
+  document.body.append(a);
   a.click();
+  a.remove();
 });
 
 // =====================================
 // SAVE PHOTO LOCALLY
 // =====================================
 
-async function uploadToDrive() {
-  if (!finalBlob || isUploading) return;
+async function savePhoto() {
+  if (!finalBlob || isSaving) return;
 
-  isUploading = true;
+  isSaving = true;
 
   $("saveDrive").disabled = true;
   $("saveDrive").textContent = "Saving memory…";
 
+  // Ambil maklumat sekarang, sebelum pengguna sempat menukarnya
+  const blob = finalBlob;
+  const eventName = $("eventName").value.trim() || "Our Wedding";
+  const eventDate = $("eventDate").value || "";
+
   let db;
 
   try {
+    // Tukar gambar sebelum transaction database dibuka
+    const imageData = await blobToDataURL(blob);
+
     db = await openPhotoDB();
 
     const photo = {
       id:
         Date.now().toString() + "-" +
         Math.random().toString(36).slice(2),
-
-      image: finalBlob,
-
-      eventName:
-        $("eventName").value.trim() || "Our Wedding",
-
-      eventDate:
-        $("eventDate").value || "",
-
-      createdTime:
-        new Date().toISOString()
+      image: imageData,
+      eventName,
+      eventDate,
+      createdTime: new Date().toISOString()
     };
 
     await new Promise((resolve, reject) => {
-      const tx = db.transaction(
-        STORE_NAME,
-        "readwrite"
-      );
+      const tx = db.transaction(STORE_NAME, "readwrite");
 
       tx.objectStore(STORE_NAME).add(photo);
 
@@ -574,9 +513,7 @@ async function uploadToDrive() {
       tx.onabort = () => reject(tx.error);
     });
 
-    showMessage(
-      "Your photo has been saved on this device. Thank you!"
-    );
+    showMessage("Your photo has been saved on this device. Thank you!");
 
     await loadGallery();
 
@@ -584,7 +521,7 @@ async function uploadToDrive() {
     console.error("Save error:", e);
 
     showMessage(
-      "Unable to save photo: " + e.message +
+      "Unable to save photo: " + (e?.message || "unknown error") +
       ". You can still download your photo.",
       true
     );
@@ -592,30 +529,54 @@ async function uploadToDrive() {
   } finally {
     if (db) db.close();
 
-    isUploading = false;
-
+    isSaving = false;
     $("saveDrive").disabled = !finalBlob;
-
-    $("saveDrive").innerHTML =
-      'Save memory <span>↗</span>';
+    $("saveDrive").innerHTML = 'Save memory <span>↗</span>';
   }
 }
 
-$("saveDrive").addEventListener(
-  "click",
-  uploadToDrive
-);
+$("saveDrive").addEventListener("click", savePhoto);
 
 // =====================================
 // LOAD LOCAL GALLERY
 // =====================================
 
-async function loadGallery() {
-  galleryUrls.forEach(url =>
-    URL.revokeObjectURL(url)
-  );
+async function createGalleryCard(p) {
+  const card = document.createElement("article");
+  card.className = "gallery-item";
 
-  galleryUrls = [];
+  const img = document.createElement("img");
+  img.alt = "Wedding memory";
+
+  img.onerror = () => {
+    console.error("Image failed to load:", p.id, p.image);
+    img.alt = "Image unavailable";
+  };
+
+  try {
+    if (typeof p.image === "string" && p.image.startsWith("data:image/")) {
+      img.src = p.image; // rekod baharu
+    } else if (p.image instanceof Blob && p.image.size > 0) {
+      img.src = await blobToDataURL(p.image); // rekod lama
+    } else {
+      img.alt = "Image data unavailable";
+    }
+  } catch (e) {
+    console.error("Cannot read image:", p.id, e);
+    img.alt = "Image data unavailable";
+  }
+
+  const caption = document.createElement("p");
+  caption.textContent = new Date(p.createdTime).toLocaleString();
+
+  card.append(img, caption);
+
+  return card;
+}
+
+async function loadGallery() {
+  // Elak dua panggilan serentak bertindih
+  const loadId = ++galleryLoadId;
 
   $("galleryGrid").innerHTML =
     '<div class="gallery-empty">Loading memories…</div>';
@@ -625,100 +586,52 @@ async function loadGallery() {
   try {
     db = await openPhotoDB();
 
-    const photos = await new Promise(
-      (resolve, reject) => {
-        const tx = db.transaction(
-          STORE_NAME,
-          "readonly"
-        );
+    const photos = await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, "readonly");
+      const request = tx.objectStore(STORE_NAME).getAll();
 
-        const request = tx
-          .objectStore(STORE_NAME)
-          .getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
 
-        request.onsuccess = () =>
-          resolve(request.result);
-
-        request.onerror = () =>
-          reject(request.error);
-      }
-    );
-
-    db.close();
-    db = null;
-
-    const eventName =
-      $("eventName").value.trim().toLowerCase();
-
+    const eventName = $("eventName").value.trim().toLowerCase();
     const eventDate = $("eventDate").value;
 
     const filtered = photos
       .filter(p =>
         (!eventName ||
-          p.eventName.toLowerCase() === eventName) &&
+          (p.eventName || "").toLowerCase() === eventName) &&
         (!eventDate || p.eventDate === eventDate)
       )
       .sort((a, b) =>
-        new Date(b.createdTime) -
-        new Date(a.createdTime)
+        new Date(b.createdTime) - new Date(a.createdTime)
       );
 
+    const cards = await Promise.all(filtered.map(createGalleryCard));
+
+    if (loadId !== galleryLoadId) return;
+
     $("galleryCount").textContent =
-      `${filtered.length} ${
-        filtered.length === 1
-          ? "memory"
-          : "memories"
-      }`;
+      `${filtered.length} ${filtered.length === 1 ? "memory" : "memories"}`;
 
-    $("galleryGrid").innerHTML = "";
-
-    if (!filtered.length) {
+    if (!cards.length) {
       $("galleryGrid").innerHTML =
         '<div class="gallery-empty">No photos saved on this device yet.</div>';
-
       return;
     }
 
-filtered.forEach(p => {
-  const card = document.createElement("article");
-  card.className = "gallery-item";
-
-  const img = document.createElement("img");
-  img.loading = "lazy";
-  img.alt = "Wedding memory";
-
-  // Check image data before displaying
-  if (p.image instanceof Blob && p.image.size > 0) {
-    const imageUrl = URL.createObjectURL(p.image);
-
-    img.src = imageUrl;
-    galleryUrls.push(imageUrl);
-
-    img.onerror = () => {
-      console.error("Image failed to load:", p.id);
-      img.alt = "Image unavailable";
-    };
-  } else {
-    console.error("Invalid image data:", p.id, p.image);
-    img.alt = "Image data unavailable";
-  }
-
-  const caption = document.createElement("p");
-  caption.textContent =
-    new Date(p.createdTime).toLocaleString();
-
-  card.append(img, caption);
-  $("galleryGrid").append(card);
-});
-
+    $("galleryGrid").replaceChildren(...cards);
 
   } catch (e) {
-    if (db) db.close();
-
     console.error("Gallery error:", e);
+
+    if (loadId !== galleryLoadId) return;
 
     $("galleryGrid").innerHTML =
       '<div class="gallery-empty">Gallery unavailable. Please check your browser storage settings.</div>';
+
+  } finally {
+    if (db) db.close();
   }
 }
 
@@ -726,44 +639,40 @@ filtered.forEach(p => {
 // GALLERY CONTROLS
 // =====================================
 
-$("refreshGallery").addEventListener(
-  "click",
-  loadGallery
-);
+$("refreshGallery").addEventListener("click", loadGallery);
 
-$("eventName").addEventListener(
-  "change",
-  loadGallery
-);
+["eventName", "eventDate"].forEach(id => {
+  $(id).addEventListener("change", () => {
+    loadGallery();
 
-$("eventDate").addEventListener(
-  "change",
-  loadGallery
-);
+    // Kemas kini nama/tarikh pada gambar yang sudah siap
+    if (finalBlob) {
+      renderOutput().catch(e => showMessage(e.message, true));
+    }
+  });
+});
 
 // =====================================
 // URL EVENT DETAILS
 // =====================================
 
-const params = new URLSearchParams(
-  window.location.search
-);
+const params = new URLSearchParams(window.location.search);
 
 if (params.get("name")) {
-  $("eventName").value =
-    params.get("name").slice(0, 50);
+  $("eventName").value = params.get("name").slice(0, 50);
 }
 
-if (
-  params.get("date") &&
-  /^\d{4}-\d{2}-\d{2}$/.test(
-    params.get("date")
-  )
-) {
-  $("eventDate").value = params.get("date");
+const urlDate = params.get("date");
+
+if (urlDate && /^\d{4}-\d{2}-\d{2}$/.test(urlDate)) {
+  $("eventDate").value = urlDate;
 } else {
-  $("eventDate").value =
-    new Date().toISOString().slice(0, 10);
+  // Tarikh tempatan (bukan UTC), format YYYY-MM-DD
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+
+  $("eventDate").value = `${now.getFullYear()}-${month}-${day}`;
 }
 
 // =====================================
@@ -776,18 +685,16 @@ loadGallery();
 // STOP CAMERA WHEN LEAVING PAGE
 // =====================================
 
-window.addEventListener("beforeunload", () => {
-  if (stream) {
-    stream.getTracks().forEach(track =>
-      track.stop()
-    );
-  }
+window.addEventListener("pagehide", () => {
+  if (!stream) return;
 
-  if (finalUrl) {
-    URL.revokeObjectURL(finalUrl);
-  }
+  stream.getTracks().forEach(track => track.stop());
+  stream = null;
+  video.srcObject = null;
+  video.classList.remove("active");
 
-  galleryUrls.forEach(url =>
-    URL.revokeObjectURL(url)
-  );
+  $("cameraPlaceholder").hidden = false;
+  $("cameraStatus").textContent = "CAMERA OFF";
+  $("takePhoto").disabled = true;
+  $("startCamera").textContent = "Start camera";
 });
