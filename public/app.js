@@ -37,11 +37,14 @@ function showMessage(text, error = false) {
 // =====================================
 
 function openPhotoDB() {
+  function blobToDataURL(blob) {
   return new Promise((resolve, reject) => {
-    if (!window.indexedDB) {
-      reject(new Error("Browser tidak menyokong simpanan gambar."));
-      return;
-    }
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
 
     const request = indexedDB.open(DB_NAME, 1);
 
