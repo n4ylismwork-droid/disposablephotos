@@ -1,4 +1,3 @@
-
 const $ = id => document.getElementById(id);
 
 const video = $("video");
