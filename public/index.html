@@ -1,111 +1,323 @@
+
 <!doctype html>
 <html lang="ms">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f7f2eb">
+  <meta name="description" content="Our Little Moments — Wedding Photobooth">
   <title>Our Little Moments — Wedding Photobooth</title>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
+
   <link rel="stylesheet" href="/styles.css">
 </head>
+
 <body>
+
   <header class="topbar">
-    <a class="brand" href="#"><span class="brand-mark">✳</span> little moments</a>
-    <a href="#gallery" class="nav-link">Memory gallery <span>↗</span></a>
+    <a class="brand" href="#">
+      <span class="brand-mark">✳</span> little moments
+    </a>
+
+    <a href="#gallery" class="nav-link">
+      Memory gallery <span>↗</span>
+    </a>
   </header>
 
   <main>
+
+    <!-- HERO SECTION -->
     <section class="hero">
-      <div class="eyebrow"><span></span> A DAY TO REMEMBER <span></span></div>
-      <h1>Capture the love,<br><em>keep the moment.</em></h1>
-      <p class="hero-copy">A little corner for your biggest smiles. Take a photo, choose your favourite look, and keep a memory from today.</p>
-      <a href="#booth" class="primary-link">Enter the photobooth <span>↓</span></a>
-      <div class="hero-note">MADE WITH LOVE · SHARED WITH JOY</div>
+
+      <div class="eyebrow">
+        <span></span> A DAY TO REMEMBER <span></span>
+      </div>
+
+      <h1>
+        Capture the love,<br>
+        <em>keep the moment.</em>
+      </h1>
+
+      <p class="hero-copy">
+        A little corner for your biggest smiles.
+        Take a photo, choose your favourite look,
+        and keep a memory from today.
+      </p>
+
+      <a href="#booth" class="primary-link">
+        Enter the photobooth <span>↓</span>
+      </a>
+
+      <div class="hero-note">
+        MADE WITH LOVE · SHARED WITH JOY
+      </div>
+
     </section>
 
+    <!-- PHOTOBOOTH SECTION -->
     <section class="booth-section" id="booth">
+
       <div class="section-heading">
-        <div><div class="eyebrow left">THE PHOTO STUDIO</div><h2>Your moment, your way.</h2></div>
-        <p>Make yourself comfortable.<br>Every smile belongs here.</p>
+
+        <div>
+          <div class="eyebrow left">THE PHOTO STUDIO</div>
+          <h2>Your moment, your way.</h2>
+        </div>
+
+        <p>
+          Make yourself comfortable.<br>
+          Every smile belongs here.
+        </p>
+
       </div>
 
       <div class="booth-grid">
+
+        <!-- CAMERA -->
         <div class="camera-card">
-          <div class="camera-topline"><span><i class="live-dot"></i> LIVE CAMERA</span><span id="cameraStatus">CAMERA NOT STARTED</span></div>
+
+          <div class="camera-topline">
+            <span><i class="live-dot"></i> LIVE CAMERA</span>
+            <span id="cameraStatus">CAMERA NOT STARTED</span>
+          </div>
+
           <div class="camera-stage" id="cameraStage">
+
             <video id="video" autoplay playsinline muted></video>
+
             <canvas id="captureCanvas" hidden></canvas>
+
             <div class="camera-placeholder" id="cameraPlaceholder">
-              <div class="camera-icon">⌑</div><strong>Your portrait starts here</strong><span>Allow camera access to begin</span>
+
+              <div class="camera-icon">⌑</div>
+
+              <strong>Your portrait starts here</strong>
+
+              <span>Allow camera access to begin</span>
+
             </div>
+
             <div class="countdown" id="countdown"></div>
-            <div class="camera-frame-corner c1"></div><div class="camera-frame-corner c2"></div>
-            <div class="camera-frame-corner c3"></div><div class="camera-frame-corner c4"></div>
+
+            <div class="camera-frame-corner c1"></div>
+            <div class="camera-frame-corner c2"></div>
+            <div class="camera-frame-corner c3"></div>
+            <div class="camera-frame-corner c4"></div>
+
           </div>
+
           <div class="camera-actions">
-            <button class="btn btn-dark" id="startCamera">Enable camera</button>
-            <button class="btn btn-outline" id="takePhoto" disabled>Take photo <span>◎</span></button>
-            <button class="btn btn-quiet" id="retake" disabled>Retake</button>
+
+            <button class="btn btn-dark" id="startCamera">
+              Enable camera
+            </button>
+
+            <button class="btn btn-outline" id="takePhoto" disabled>
+              Take photo <span>◎</span>
+            </button>
+
+            <button class="btn btn-quiet" id="retake" disabled>
+              Retake
+            </button>
+
           </div>
-          <div class="camera-hint">Please allow camera access when your browser asks.</div>
+
+          <div class="camera-hint">
+            Please allow camera access when your browser asks.
+          </div>
+
         </div>
 
+        <!-- EDIT PANEL -->
         <aside class="edit-panel">
-          <div class="panel-title"><span>01 / PERSONALISE</span><span>✳</span></div>
-          <label class="field-label" for="eventName">Celebration / couple's name</label>
-          <input id="eventName" maxlength="50" placeholder="e.g. Aina & Hakim" value="Our Wedding">
-          <label class="field-label" for="eventDate">Wedding date</label>
+
+          <div class="panel-title">
+            <span>01 / PERSONALISE</span>
+            <span>✳</span>
+          </div>
+
+          <label class="field-label" for="eventName">
+            Celebration / couple's name
+          </label>
+
+          <input
+            id="eventName"
+            maxlength="50"
+            placeholder="e.g. Aina & Hakim"
+            value="Our Wedding"
+          >
+
+          <label class="field-label" for="eventDate">
+            Wedding date
+          </label>
+
           <input id="eventDate" type="date">
+
           <div class="panel-rule"></div>
-          <div class="panel-title"><span>02 / PHOTO FORMAT</span><span>✳</span></div>
+
+          <div class="panel-title">
+            <span>02 / PHOTO FORMAT</span>
+            <span>✳</span>
+          </div>
+
           <div class="choice-row">
-            <button class="choice active" data-layout="single"><span class="single-symbol">▯</span><b>Single</b><small>One portrait</small></button>
-            <button class="choice" data-layout="strip"><span class="strip-symbol">▯▯▯</span><b>Photo strip</b><small>Three moments</small></button>
+
+            <button class="choice active" data-layout="single">
+              <span class="single-symbol">▯</span>
+              <b>Single</b>
+              <small>One portrait</small>
+            </button>
+
+            <button class="choice" data-layout="strip">
+              <span class="strip-symbol">▯▯▯</span>
+              <b>Photo strip</b>
+              <small>Three moments</small>
+            </button>
+
           </div>
+
           <div class="panel-rule"></div>
-          <div class="panel-title"><span>03 / CHOOSE YOUR MOOD</span><span>✳</span></div>
+
+          <div class="panel-title">
+            <span>03 / CHOOSE YOUR MOOD</span>
+            <span>✳</span>
+          </div>
+
           <div class="filters">
-            <button class="filter active" data-filter="natural"><span class="swatch natural"></span>Natural</button>
-            <button class="filter" data-filter="bw"><span class="swatch bw"></span>Classic B&W</button>
-            <button class="filter" data-filter="cream"><span class="swatch cream"></span>Soft Cream</button>
-            <button class="filter" data-filter="warm"><span class="swatch warm"></span>Golden Hour</button>
-            <button class="filter" data-filter="rose"><span class="swatch rose"></span>Rose Blush</button>
-            <button class="filter" data-filter="vintage"><span class="swatch vintage"></span>Vintage Film</button>
-            <button class="filter" data-filter="cool"><span class="swatch cool"></span>Cool Air</button>
-            <button class="filter" data-filter="fade"><span class="swatch fade"></span>Matte Fade</button>
+
+            <button class="filter active" data-filter="natural">
+              <span class="swatch natural"></span>Natural
+            </button>
+
+            <button class="filter" data-filter="bw">
+              <span class="swatch bw"></span>Classic B&W
+            </button>
+
+            <button class="filter" data-filter="cream">
+              <span class="swatch cream"></span>Soft Cream
+            </button>
+
+            <button class="filter" data-filter="warm">
+              <span class="swatch warm"></span>Golden Hour
+            </button>
+
+            <button class="filter" data-filter="rose">
+              <span class="swatch rose"></span>Rose Blush
+            </button>
+
+            <button class="filter" data-filter="vintage">
+              <span class="swatch vintage"></span>Vintage Film
+            </button>
+
+            <button class="filter" data-filter="cool">
+              <span class="swatch cool"></span>Cool Air
+            </button>
+
+            <button class="filter" data-filter="fade">
+              <span class="swatch fade"></span>Matte Fade
+            </button>
+
           </div>
+
           <div class="panel-rule"></div>
-          <div class="panel-title"><span>04 / YOUR MEMORY</span><span>✳</span></div>
-          <div class="preview-wrap">
-            <div id="previewEmpty" class="preview-empty">Your captured photo will appear here.</div>
-            <img id="previewImage" alt="Photo preview" hidden>
+
+          <div class="panel-title">
+            <span>04 / YOUR MEMORY</span>
+            <span>✳</span>
           </div>
-          <button class="btn btn-gold full" id="download" disabled>Download your photo <span>↓</span></button>
-          <button class="btn btn-dark full" id="saveDrive" disabled>Save to wedding gallery <span>↗</span></button>
-          <p class="save-note" id="saveNote">Your photo will be saved to the couple's Google Drive gallery when you choose Save.</p>
+
+          <!-- PHOTO PREVIEW -->
+          <div class="preview-wrap">
+
+            <div id="previewEmpty" class="preview-empty">
+              Your captured photo will appear here.
+            </div>
+
+            <img
+              id="previewImage"
+              alt="Photo preview"
+              hidden
+            >
+
+          </div>
+
+          <!-- DOWNLOAD -->
+          <button class="btn btn-gold full" id="download" disabled>
+            Download your photo <span>↓</span>
+          </button>
+
+          <!-- LOCAL SAVE -->
+          <button class="btn btn-dark full" id="saveDrive" disabled>
+            Save memory <span>↗</span>
+          </button>
+
+          <p class="save-note" id="saveNote">
+            Your photo will be saved in this device's browser gallery.
+          </p>
+
           <div id="message" class="message" role="status"></div>
+
         </aside>
+
       </div>
+
     </section>
 
+    <!-- MEMORY GALLERY -->
     <section class="gallery-section" id="gallery">
+
       <div class="section-heading">
-        <div><div class="eyebrow left">THE MEMORY WALL</div><h2>Little moments, forever.</h2></div>
-        <p>Revisit the lovely memories<br>shared throughout the celebration.</p>
+
+        <div>
+          <div class="eyebrow left">THE MEMORY WALL</div>
+          <h2>Little moments, forever.</h2>
+        </div>
+
+        <p>
+          Revisit the lovely memories<br>
+          saved on this device.
+        </p>
+
       </div>
+
       <div class="gallery-tools">
+
         <span id="galleryCount">Your gallery</span>
-        <button class="btn btn-outline small" id="refreshGallery">Refresh gallery ↻</button>
+
+        <button class="btn btn-outline small" id="refreshGallery">
+          Refresh gallery ↻
+        </button>
+
       </div>
+
       <div class="gallery-grid" id="galleryGrid">
-        <div class="gallery-empty">Memories will appear here once guests save their photos.</div>
+
+        <div class="gallery-empty">
+          Memories will appear here once photos are saved.
+        </div>
+
       </div>
+
     </section>
+
   </main>
 
-  <footer><div class="footer-flower">✳</div><p>May your love story continue to bloom.</p><span>WITH LOVE, ALWAYS</span></footer>
+  <!-- FOOTER -->
+  <footer>
+
+    <div class="footer-flower">✳</div>
+
+    <p>May your love story continue to bloom.</p>
+
+    <span>WITH LOVE, ALWAYS</span>
+
+  </footer>
+
   <script src="/app.js"></script>
+
 </body>
 </html>
