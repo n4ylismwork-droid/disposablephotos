@@ -1,0 +1,19 @@
+{
+  "name": "wedding-photobooth",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Online wedding photobooth with filters, photo layouts, downloads and Google Drive backup",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "setup-google": "node scripts/get-google-token.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "googleapis": "^144.0.0",
+    "helmet": "^8.0.0",
+    "morgan": "^1.10.0"
+  },
+  "engines": { "node": ">=18" }
+}
